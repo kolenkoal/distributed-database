@@ -1,0 +1,86 @@
+services:
+  pg-center:
+    image: postgres:16
+    container_name: pg-center
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_password
+    ports:
+      - "5432:5432"
+    command: [
+      "postgres",
+      "-c","wal_level=logical",
+      "-c","max_wal_senders=10",
+      "-c","max_replication_slots=10",
+      "-c","listen_addresses=*"
+    ]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U app -d shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - center-data:/var/lib/postgresql/data
+      - ./distributed/sql:/sql:ro
+
+  pg-pvz1:
+    image: postgres:16
+    container_name: pg-pvz1
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_password
+    ports:
+      - "5433:5432"
+    depends_on:
+      pg-center:
+        condition: service_healthy
+    command: [
+      "postgres",
+      "-c","wal_level=logical",
+      "-c","max_wal_senders=10",
+      "-c","max_replication_slots=10",
+      "-c","listen_addresses=*"
+    ]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U app -d shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - pvz1-data:/var/lib/postgresql/data
+      - ./distributed/sql:/sql:ro
+
+  pg-analytics:
+    image: postgres:16
+    container_name: pg-analytics
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app_password
+    ports:
+      - "5434:5432"
+    depends_on:
+      pg-center:
+        condition: service_healthy
+    command: [
+      "postgres",
+      "-c","wal_level=logical",
+      "-c","max_wal_senders=10",
+      "-c","max_replication_slots=10",
+      "-c","listen_addresses=*"
+    ]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U app -d shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - analytics-data:/var/lib/postgresql/data
+      - ./distributed/sql:/sql:ro
+
+volumes:
+  center-data:
+  pvz1-data:
+  analytics-data:
